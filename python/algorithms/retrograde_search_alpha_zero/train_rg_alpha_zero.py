@@ -26,6 +26,7 @@ import random
 import shutil
 import sys
 import time
+import traceback
 import uuid
 from dataclasses import replace
 from multiprocessing import Process, Queue
@@ -49,8 +50,8 @@ from python.configs import *
 from python.configure_logging import configure_logging
 from python.factories.game_factory import GameFactory
 from python.factories.player_factory import PlayerFactory
-from python.players.player_protocols import PlayerProtocol
 from python.players.inference_server import InferenceClient
+from python.players.player_protocols import PlayerProtocol
 from python.players.puct_player import PUCTPlayer
 from python.utils.seed_gen import generate_random_seeds
 
@@ -215,6 +216,16 @@ def run_inference(
     inference_server(
         request_q, response_qs, update_model
     )  # runs until all clients shutdown
+
+
+def run_learner_guarded(params: LearnerConfig):
+    try:
+        run_learner(params)
+    except BaseException:
+        traceback.print_exc()
+        raise
+    finally:
+        params.shutdown.set()
 
 
 def run_learner(params: LearnerConfig):
