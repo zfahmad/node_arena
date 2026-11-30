@@ -28,12 +28,16 @@ BBType generate_destinations_mask(int num_rows, int num_cols) {
 
 BBType generate_initial_configuration(int num_pieces) {
     BBType initial = (uint128_t)0;
-    int i = 0;
 
-    do {
-        initial += (uint128_t)1 << STARTING_LOCATIONS[num_pieces - 1][i];
-        i++;
-    } while ((STARTING_LOCATIONS[num_pieces - 1][i] != -1) && (i < 11));
+    for (int i = 0; i < 10; ++i) {
+        int loc = STARTING_LOCATIONS[num_pieces - 1][i];
+        if (loc == -1)
+            break; // Stop early if we hit the terminator
+
+        initial |= (uint128_t)1 << loc;
+    }
+
+    return initial;
 
     return initial;
 }

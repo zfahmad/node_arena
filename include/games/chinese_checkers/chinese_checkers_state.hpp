@@ -35,7 +35,7 @@ public:
     ChineseCheckersState(int num_rows = 6, int num_cols = 6,
                          int num_pieces = 6);
     void print_board();
-    const BoardType &get_board() const { return {board_}; }
+    const BoardType &get_board() const { return board_; }
     void set_board(BoardType board);
     std::vector<BBType> to_compact() const;
     void from_compact(std::vector<BBType>);
