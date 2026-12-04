@@ -264,8 +264,6 @@ def main():
         player=PlayerConfig(**raw_cfg["player"]),
         inference_servers=inference_servers,
         num_intervals=int(raw_cfg.get("num_iterations")),
-        start_states=list(raw_cfg.get("start_states")),
-        terminal_states=list(raw_cfg.get("terminal_states")),
     )
     update_model = mp.Event()
     shutdown = mp.Event()
