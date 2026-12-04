@@ -25,6 +25,7 @@ import os
 import shutil
 import sys
 import time
+import traceback
 import uuid
 from dataclasses import replace
 from multiprocessing import Process, Queue
@@ -41,8 +42,8 @@ from python.configs import *
 from python.configure_logging import configure_logging
 from python.factories.game_factory import GameFactory
 from python.factories.player_factory import PlayerFactory
-from python.players.player_protocols import PlayerProtocol
 from python.players.inference_server import InferenceClient
+from python.players.player_protocols import PlayerProtocol
 from python.players.puct_player import PUCTPlayer
 from python.utils.seed_gen import generate_random_seeds
 
@@ -81,7 +82,7 @@ def run_game(
     PF: PlayerFactory,
     cfg: Config,
     inference_endpoints: Dict[str, InferenceEndpoints],
-    shutdown: Event
+    shutdown: Event,
 ):
     configure_logging(f"{cfg.output}/game_logs/game_{game_proc_id}.log")
     logging.info(f"[proc {game_proc_id}] Loading game.")
@@ -150,12 +151,18 @@ def run_inference(
     )  # runs until all clients shutdown
 
 
+def run_learner_guarded(params: LearnerConfig):
+    try:
+        run_learner(params)
+    except BaseException:
+        traceback.print_exc()
+        raise
+    finally:
+        params.shutdown.set()
+
+
 def run_learner(params: LearnerConfig):
     # Delay learning until some games are generated.
-    while len(os.listdir(os.path.join(params.working_dir, "self_play"))) < 50:
-        time.sleep(2)
-    buffer_time = 5
-    time.sleep(buffer_time)
 
     rb = ReplayBuffer(
         seed=params.seed,
@@ -164,7 +171,12 @@ def run_learner(params: LearnerConfig):
         buffer_size=params.buffer_size,
         archive_dir=params.archive_dir,
     )
+
     rb.start_indexing_thread()
+    while sum(rb.file_idx.num_states) < params.batch_size:
+        if params.shutdown.is_set():
+            return
+        time.sleep(1)
 
     learner = Learner(
         params.game_cfg,
@@ -251,7 +263,9 @@ def main():
         game=GameConfig(**raw_cfg["game"]),
         player=PlayerConfig(**raw_cfg["player"]),
         inference_servers=inference_servers,
-        num_intervals=int(raw_cfg.get("num_iterations"))
+        num_intervals=int(raw_cfg.get("num_iterations")),
+        start_states=list(raw_cfg.get("start_states")),
+        terminal_states=list(raw_cfg.get("terminal_states")),
     )
     update_model = mp.Event()
     shutdown = mp.Event()
